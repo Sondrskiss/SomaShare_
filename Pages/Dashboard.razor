@@ -1,0 +1,415 @@
+﻿@page "/dashboard"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using SomaShare.Data
+@using SomaShare.Models
+@using SomaShare.Services
+@inject ApplicationDbContext Db
+@inject IReviewService ReviewService
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@attribute [Authorize]
+
+<div class="container mt-4 pb-5">
+
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-0">👋 Welcome back, @currentUser?.FullName</h2>
+            <p class="text-muted mb-0 small">@currentUser?.Email · @currentUser?.Campus</p>
+        </div>
+
+        <div class="badge bg-warning text-dark fs-6 px-3 py-2">
+            ⭐ Trust Score: @trustScore.ToString("0.0")
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2 text-muted">Loading your dashboard…</p>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3 mb-4">
+
+            <div class="col-6 col-md-3">
+                <div class="card text-center border-primary h-100">
+                    <div class="card-body py-3">
+                        <div class="fs-2">📚</div>
+                        <div class="fs-3 fw-bold text-primary">@myListings.Count</div>
+                        <div class="text-muted small">My Listings</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <div class="card text-center border-success h-100">
+                    <div class="card-body py-3">
+                        <div class="fs-2">🤝</div>
+                        <div class="fs-3 fw-bold text-success">@myOffers.Count</div>
+                        <div class="text-muted small">My Offers</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <div class="card text-center border-info h-100">
+                    <div class="card-body py-3">
+                        <div class="fs-2">💳</div>
+                        <div class="fs-3 fw-bold text-info">@myTransactions.Count</div>
+                        <div class="text-muted small">Transactions</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <div class="card text-center border-warning h-100">
+                    <div class="card-body py-3">
+                        <div class="fs-2">⭐</div>
+                        <div class="fs-3 fw-bold text-warning">@myReviews.Count</div>
+                        <div class="text-muted small">Reviews</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4">
+                <div class="card text-center border-orange h-100" style="border-color:#fd7e14!important">
+                    <div class="card-body py-3">
+                        <div class="fs-2">⏳</div>
+                        <div class="fs-3 fw-bold" style="color:#fd7e14">@pendingOffers</div>
+                        <div class="text-muted small">Pending Offers</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4">
+                <div class="card text-center h-100" style="border-color:#198754!important;border-width:2px;border-style:solid;">
+                    <div class="card-body py-3">
+                        <div class="fs-2">✅</div>
+                        <div class="fs-3 fw-bold text-success">@completedTransactions</div>
+                        <div class="text-muted small">Completed Transactions</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <div class="card text-center border-warning h-100">
+                    <div class="card-body py-3">
+                        <div class="fs-2">🏅</div>
+                        <div class="fs-3 fw-bold text-warning">@trustScore.ToString("0.0")<small class="fs-6 text-muted">/100</small></div>
+                        <div class="text-muted small">Trust Score</div>
+
+                        <div class="progress mt-2" style="height:6px;" role="progressbar"
+                             aria-valuenow="@((int)trustScore)" aria-valuemin="0" aria-valuemax="100"
+                             aria-label="Trust score @trustScore.ToString("0.0") out of 100">
+                            <div class="progress-bar bg-warning"
+                                 style="width:@trustScore%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">📚 My Listings</h5>
+                <a href="/textbooks" class="btn btn-sm btn-primary">+ Add New</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!myListings.Any())
+                {
+                    <p class="text-muted text-center py-4 mb-0">
+                        You haven't listed any textbooks yet.
+                        <a href="/textbooks">List one now →</a>
+                    </p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Author</th>
+                                    <th>Condition</th>
+                                    <th>Price</th>
+                                    <th>Status</th>
+                                    <th>Date Posted</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var book in myListings)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@book.Title</td>
+                                        <td>@book.Author</td>
+                                        <td>
+                                            <span class="badge bg-secondary">@book.Condition</span>
+                                        </td>
+                                        <td class="text-success fw-bold">
+                                            R @book.Price.ToString("0.00")
+                                        </td>
+                                        <td>
+                                            @if (book.IsAvailable)
+                                            {
+                                                <span class="badge bg-success">Available</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger">Sold</span>
+                                            }
+                                        </td>
+                                        <td class="text-muted small">
+                                            @book.DatePosted.ToString("dd MMM yyyy")
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header">
+                <h5 class="mb-0">🤝 My Offers</h5>
+            </div>
+            <div class="card-body p-0">
+                @if (!myOffers.Any())
+                {
+                    <p class="text-muted text-center py-4 mb-0">
+                        You haven't made any offers yet.
+                        <a href="/textbooks">Browse listings →</a>
+                    </p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Textbook</th>
+                                    <th>Offer Amount</th>
+                                    <th>Status</th>
+                                    <th>Date Made</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var offer in myOffers)
+                                {
+
+                                    var badgeClass = offer.Status switch
+                                    {
+                                        "Accepted" => "bg-success",
+                                        "Rejected" => "bg-danger",
+                                        _ => "bg-warning text-dark"   // Pending Status
+                                    };
+                                    <tr>
+                                        <td class="fw-semibold">
+                                            @(offer.Textbook?.Title ?? "—")
+                                        </td>
+                                        <td class="fw-bold text-success">
+                                            R @offer.OfferAmount.ToString("0.00")
+                                        </td>
+                                        <td>
+                                            <span class="badge @badgeClass">@offer.Status</span>
+                                        </td>
+                                        <td class="text-muted small">
+                                            @offer.DateMade.ToString("dd MMM yyyy")
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header">
+                <h5 class="mb-0">💳 My Transactions</h5>
+            </div>
+            <div class="card-body p-0">
+                @if (!myTransactions.Any())
+                {
+                    <p class="text-muted text-center py-4 mb-0">No transactions yet.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Textbook</th>
+                                    <th>Payment Method</th>
+                                    <th>Status</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var tx in myTransactions)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">
+                                            @(tx.Offer?.Textbook?.Title ?? "—")
+                                        </td>
+                                        <td>@tx.PaymentMethod</td>
+                                        <td>
+                                            @if (tx.IsComplete)
+                                            {
+                                                <span class="badge bg-success">Complete</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning text-dark">Pending</span>
+                                            }
+                                        </td>
+                                        <td class="text-muted small">
+                                            @tx.TransactionDate.ToString("dd MMM yyyy")
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">⭐ My Reviews</h5>
+                @if (myReviews.Any())
+                {
+                    <span class="badge bg-warning text-dark fs-6">
+                        Avg: @myReviews.Average(r => r.Rating).ToString("0.0") / 5
+                    </span>
+                }
+            </div>
+            <div class="card-body p-0">
+                @if (!myReviews.Any())
+                {
+                    <p class="text-muted text-center py-4 mb-0">
+                        No reviews yet. Complete a transaction to receive one!
+                    </p>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var review in myReviews)
+                        {
+                            <div class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <strong>@(review.Reviewer?.FullName ?? "Anonymous")</strong>
+                                    <span>
+
+                                        @for (int i = 1; i <= 5; i++)
+                                        {
+                                            <span class="@(i <= review.Rating ? "text-warning" : "text-muted")">
+                                                ★
+                                            </span>
+                                        }
+                                    </span>
+                                </div>
+                                <p class="mb-1 text-muted">@review.Comment</p>
+                                <small class="text-muted">
+                                    @review.DatePosted.ToString("dd MMM yyyy")
+                                </small>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+    }
+
+</div>
+
+@code {
+
+    // Fields, stores the data fetched from the database
+    private ApplicationUser? currentUser = null;
+    private List<Textbook> myListings = new();
+    private List<Offer> myOffers = new();
+    private List<Transaction> myTransactions = new();
+    private List<Review> myReviews = new();
+    private bool isLoading = true;
+
+    // New fields 
+    // trustScore    – weighted rating, calculated by ReviewService
+    // pendingOffers – how many of my offers are still awaiting a seller response
+    // completedTransactions – how many of my purchases have been fulfilled
+    private double trustScore = 0;
+    private int pendingOffers = 0;
+    private int completedTransactions = 0;
+
+    // OnInitializedAsync
+    // Called automatically when the page loads
+    protected override async Task OnInitializedAsync()
+    {
+        // Step 1: Find out who is currently logged in
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        currentUser = await UserManager.GetUserAsync(authState.User);
+
+        // Step 2: If nobody is logged in, redirect to login
+        if (currentUser == null)
+        {
+            NavigationManager.NavigateTo("/account/login", forceLoad: true);
+            return;
+        }
+
+        // Step 3: Load all dashboard data from the database
+        await LoadDashboardData(currentUser.Id);
+
+        isLoading = false;
+    }
+
+    // LoadDashboardData
+    private async Task LoadDashboardData(string userId)
+    {
+        // Textbooks I posted 
+        myListings = await Db.Textbooks
+            .Where(t => t.SellerId == userId)
+            .OrderByDescending(t => t.DatePosted)
+            .ToListAsync();
+
+        // Offers I made 
+        myOffers = await Db.Offers
+            .Include(o => o.Textbook)
+            .Where(o => o.BuyerId == userId)
+            .OrderByDescending(o => o.DateMade)
+            .ToListAsync();
+
+        // Transactions where I was the buyer
+        myTransactions = await Db.Transactions
+            .Include(t => t.Offer)
+                .ThenInclude(o => o.Textbook)
+            .Where(t => t.Offer.BuyerId == userId)
+            .OrderByDescending(t => t.TransactionDate)
+            .ToListAsync();
+
+        // Reviews written about me
+        myReviews = await Db.Reviews
+            .Include(r => r.Reviewer)
+            .Where(r => r.RevieweeId == userId)
+            .OrderByDescending(r => r.DatePosted)
+            .ToListAsync();
+
+        // Trust score, can be reused by other pages
+        trustScore = await ReviewService.CalculateTrustScoreAsync(userId);
+
+        // Count how many of my submitted offers are still waiting on a seller
+        pendingOffers = myOffers.Count(o => o.Status == "Pending");
+
+        // Count how many of my purchases have been fully finalised
+        completedTransactions = myTransactions.Count(t => t.IsComplete);
+    }
+}
